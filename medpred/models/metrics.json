@@ -45,5 +45,41 @@
     "method": "5-fold cross-validation",
     "evaluated": "2026-11-19",
     "note": "This dataset is highly idealised, so a near-perfect score overstates real-world accuracy."
+  },
+  "parkinsons": {
+    "accuracy": 0.8872,
+    "std": 0.0447,
+    "folds": 5,
+    "samples": 195,
+    "dataset": "UCI Parkinson's voice dataset (195 samples)",
+    "method": "5-fold cross-validation",
+    "evaluated": "2026-11-25"
+  },
+  "liver": {
+    "accuracy": 0.7084,
+    "std": 0.0078,
+    "folds": 5,
+    "samples": 583,
+    "dataset": "Indian Liver Patient Dataset ILPD",
+    "method": "5-fold cross-validation",
+    "evaluated": "2026-11-25"
+  },
+  "hepatitis": {
+    "accuracy": 0.9675,
+    "std": 0.0185,
+    "folds": 5,
+    "samples": 615,
+    "dataset": "UCI HCV / Hepatitis C dataset",
+    "method": "5-fold cross-validation",
+    "evaluated": "2026-11-25"
+  },
+  "chronic": {
+    "accuracy": 0.995,
+    "std": 0.0061,
+    "folds": 5,
+    "samples": 400,
+    "dataset": "UCI Chronic Kidney Disease dataset",
+    "method": "5-fold cross-validation",
+    "evaluated": "2026-11-25"
   }
 }

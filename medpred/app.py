@@ -10,6 +10,7 @@ from core import auth
 from core import metrics as model_metrics
 from core.DiseaseModel import DiseaseModel
 from core.gemini_advisor import get_ai_advice
+from core.chat_widget import open_chat, render_chat_widget
 from core.helper import prepare_symptoms_array
 from core.ui import (PAGES, disease_card, doctor_card, esc, hero, inject_css, login_art, logo_src, page_header,
                      result_image, section, stats_strip, topbar)
@@ -41,37 +42,17 @@ def init_auth():
 init_auth()
 
 # ─── LOAD MODELS ────────────────────────────────────────────────────────────────
-class TrackedModel:
-    """Thin wrapper: behaves like the model, but remembers the confidence of the latest prediction."""
-
-    def __init__(self, model, key):
-        self._model, self._key = model, key
-
-    def predict(self, X):
-        pred = self._model.predict(X)
-        conf = None
-        try:  # SVC models saved without probability=True cannot report one
-            conf = float(np.max(self._model.predict_proba(X)[0]))
-        except Exception:
-            pass
-        st.session_state["_last_pred"] = {"key": self._key, "confidence": conf}
-        return pred
-
-
 @st.cache_resource
 def load_models():
-    def L(path, key):
-        return TrackedModel(joblib.load(path), key)
-
     return dict(
-        diabetes=L("models/diabetes_model.sav", "diabetes"),
-        heart=L("models/heart_disease_model.sav", "heart"),
-        parkinson=L("models/parkinsons_model.sav", "parkinson"),
-        lung=L("models/lung_cancer_model.sav", "lung"),
-        breast=L("models/breast_cancer.sav", "breast"),
-        chronic=L("models/chronic_model.sav", "kidney"),
-        hepatitis=L("models/hepititisc_model.sav", "hepatitis"),
-        liver=L("models/liver_model.sav", "liver"),
+        diabetes=joblib.load("models/diabetes_model.sav"),
+        heart=joblib.load("models/heart_disease_model.sav"),
+        parkinson=joblib.load("models/parkinsons_model.sav"),
+        lung=joblib.load("models/lung_cancer_model.sav"),
+        breast=joblib.load("models/breast_cancer.sav"),
+        chronic=joblib.load("models/chronic_model.sav"),
+        hepatitis=joblib.load("models/hepititisc_model.sav"),
+        liver=joblib.load("models/liver_model.sav"),
     )
 
 
@@ -144,6 +125,8 @@ with st.sidebar:
         st.markdown(f"<div class='side-user'>👤 <b>{prefix}{esc(user['full_name'])}</b><br>"
                     f"<span style='opacity:.7'>{esc(role_label)}</span></div>", unsafe_allow_html=True)
     nav_button("🏠  Home", "Home", "nav_home")
+    # The assistant is a floating chat bubble on every page; this button just opens it.
+    st.button("💬  Health Assistant", key="nav_chat", use_container_width=True, on_click=open_chat)
     nav_button("👩‍⚕️  Find a Doctor", "Find a Doctor", "nav_find")
 
     st.markdown("<div class='side-label'>Screenings</div>", unsafe_allow_html=True)
@@ -198,22 +181,15 @@ def show_ai_recommendations(disease_name, is_positive, patient_summary):
     st.markdown(advice)
 
 
-def show_model_stats(metric_key, confidence=None, show_confidence=True):
-    """Model accuracy (from models/metrics.json) + confidence of this particular prediction."""
+def show_model_stats(metric_key):
+    """Model accuracy (from models/metrics.json)."""
     m = model_metrics.get(metric_key)
     st.markdown("#### 🎯 Model reliability")
-    c1, c2 = st.columns(2) if show_confidence else (st.container(), None)
     if m:
-        c1.metric("Model accuracy", f"{m['accuracy'] * 100:.1f}%",
+        st.metric("Model accuracy", f"{m['accuracy'] * 100:.1f}%",
                   help=f"Mean accuracy over {m['folds']}-fold cross-validation (±{m['std'] * 100:.1f}%).")
     else:
-        c1.metric("Model accuracy", "Not evaluated yet")
-    if show_confidence and confidence is not None:
-        c2.metric("Confidence in this result", f"{confidence * 100:.1f}%",
-                  help="The model's own probability for the class it predicted. It is not a diagnosis.")
-    elif show_confidence:
-        c2.metric("Confidence in this result", "Not available",
-                  help="This model type does not output probabilities.")
+        st.metric("Model accuracy", "Not evaluated yet")
     if m:
         st.caption(f"Accuracy measured by {m['method']} on the {m['dataset']}."
                    + (f" {m['note']}" if m.get("note") else "")
@@ -232,8 +208,7 @@ def show_result(name, positive_msg, negative_msg, prediction, positive_condition
         st.success(f"✅ {name + ' — ' if name else ''}{negative_msg}")
     result_image(positive)
     page_key = PAGES.get(ss.page, {}).get("key", "")
-    last = ss.get("_last_pred") or {}
-    show_model_stats(page_key, last.get("confidence") if last.get("key") == page_key else None)
+    show_model_stats(page_key)
     log_prediction_safe(PAGES.get(ss.page, {}).get("short", ss.page), name, "Positive" if positive else "Negative")
     st.markdown("---")
     st.info("⚠️ This is an AI prediction. Please consult a certified medical professional for proper diagnosis.")
@@ -549,8 +524,7 @@ elif page == 'Disease Prediction':
         else:
             prediction, prob = disease_model.predict(X)
             st.markdown(f"## 🎯 Predicted Disease: **{prediction}**")
-            st.metric("Confidence", f"{prob*100:.2f}%")
-            show_model_stats("symptom", show_confidence=False)
+            show_model_stats("symptom")
 
             tab1, tab2 = st.tabs(["📖 Description", "💊 Precautions"])
             with tab1:
@@ -1063,3 +1037,10 @@ elif page == 'Breast Cancer Prediction':
                            f"Concave Points Mean: {concave_points_mean}, Smoothness Mean: {smoothness_mean}")
         show_ai_recommendations("Breast Cancer", prediction[0] == 1, patient_summary)
 
+
+# ─── FLOATING HEALTH ASSISTANT (bottom-right, shown on every page) ───────────────
+render_chat_widget(
+    api_key=get_secret("GEMINI_API_KEY"),
+    model=get_secret("GEMINI_MODEL") or None,
+    limit=int(get_secret("AI_CHAT_LIMIT_PER_SESSION", "30") or 30),
+)

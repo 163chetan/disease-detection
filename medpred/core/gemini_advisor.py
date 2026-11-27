@@ -12,9 +12,9 @@ import os
 
 # Tried in order. Override the first choice with the GEMINI_MODEL env var / secret.
 _MODEL_CANDIDATES = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
     "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
-    "gemini-2.0-flash",
 ]
 
 
